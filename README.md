@@ -1,3 +1,11 @@
+# Why ?
+
+llama.cpp is a fantastic piece of software, but when its running a model
+some GPU's do not idle down their power consumption enough. More of a problem
+with the gpu than llama.cpp itself - but this repo aims to solve that with
+a very simple proxy that can detect requests and hydrate a llama.cpp instance
+and then kill it when the traffic goes away. 
+
 # llama-cpp-idler (LCI)
 
 LCI is a thin, byte-transparent TCP proxy that sits in front of a llama.cpp
