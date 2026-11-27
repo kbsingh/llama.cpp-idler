@@ -402,8 +402,11 @@ func (s *Server) cleanupChild() {
 		s.probeCancel = nil
 	}
 	if s.child != nil {
-		_ = syscall.Kill(-s.child.pid, syscall.SIGKILL)
-		<-s.child.done
+		// Never signal a reaped child: its PID may have been reused.
+		if s.child.running() {
+			_ = syscall.Kill(-s.child.pid, syscall.SIGKILL)
+			<-s.child.done
+		}
 		s.child = nil
 	}
 }
@@ -481,9 +484,11 @@ func (s *Server) handleDial(dr dialResult) (int, bool) {
 		s.logger.Warn("dial backend failed", "err", dr.err)
 		if s.state == StateReady && s.child != nil {
 			// Backend likely gone: requeue the connection and force the
-			// crash path via the child exit event.
+			// crash path via the child exit event (only if still running).
 			s.queue = append([]*heldConn{dr.h}, s.queue...)
-			_ = syscall.Kill(-s.child.pid, syscall.SIGKILL)
+			if s.child.running() {
+				_ = syscall.Kill(-s.child.pid, syscall.SIGKILL)
+			}
 		} else {
 			s.closeHeld(dr.h)
 		}

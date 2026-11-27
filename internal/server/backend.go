@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -25,11 +26,17 @@ type exitEvent struct {
 
 // childProc is a spawned backend process (REQ-11).
 type childProc struct {
-	cmd   *exec.Cmd
-	pid   int
-	runID string
-	done  chan error // receives cmd.Wait() result exactly once
+	cmd    *exec.Cmd
+	pid    int
+	runID  string
+	done   chan error  // receives cmd.Wait() result exactly once
+	exited atomic.Bool // set by the Wait goroutine before done is signaled
 }
+
+// running reports whether the child has not been reaped yet. Kill sites must
+// check this before signaling the process group: after exit the PID may be
+// reused by an unrelated process.
+func (c *childProc) running() bool { return !c.exited.Load() }
 
 func newRunID() string {
 	b := make([]byte, 4)
@@ -60,6 +67,7 @@ func spawnBackend(cfg *config.Config, logger *slog.Logger, attempt int, exitCh c
 	ch := &childProc{cmd: cmd, pid: cmd.Process.Pid, runID: runID, done: make(chan error, 1)}
 	go func() {
 		err := cmd.Wait()
+		ch.exited.Store(true)
 		ch.done <- err
 		exitCh <- exitEvent{child: ch, err: err}
 	}()
@@ -93,11 +101,19 @@ func stopBackend(cfg *config.Config, logger *slog.Logger, ch *childProc) {
 			logger.Warn("stop_command failed, using signal fallback", "pid", ch.pid, "err", err)
 		}
 	}
+	// Never signal a reaped child: its PID may have been reused.
+	if !ch.running() {
+		<-ch.done
+		logger.Info("stop", "via", "signal", "pid", ch.pid, "run_id", ch.runID, "note", "already exited")
+		return
+	}
 	_ = syscall.Kill(-ch.pid, syscall.SIGTERM)
 	select {
 	case <-ch.done:
 	case <-time.After(5 * time.Second):
-		_ = syscall.Kill(-ch.pid, syscall.SIGKILL)
+		if ch.running() {
+			_ = syscall.Kill(-ch.pid, syscall.SIGKILL)
+		}
 		<-ch.done
 	}
 	logger.Info("stop", "via", "signal", "pid", ch.pid, "run_id", ch.runID)
