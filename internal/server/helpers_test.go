@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -105,6 +106,30 @@ func startServer(t *testing.T, cfg *config.Config) (string, *Server, func() int)
 		t.Fatalf("listen: %v", err)
 	}
 	s := New(cfg, testLogger())
+	codeCh := make(chan int, 1)
+	go func() { codeCh <- s.Run(l) }()
+	return l.Addr().String(), s, func() int {
+		s.shutdown <- 0
+		select {
+		case code := <-codeCh:
+			l.Close()
+			return code
+		case <-time.After(20 * time.Second):
+			t.Fatal("server did not stop in time")
+			return -1
+		}
+	}
+}
+
+// startServerWithLogger is startServer with an injected logger (M5
+// transcript test).
+func startServerWithLogger(t *testing.T, cfg *config.Config, logger *slog.Logger) (string, *Server, func() int) {
+	t.Helper()
+	l, err := net.Listen("tcp", cfg.ListenAddr())
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	s := New(cfg, logger)
 	codeCh := make(chan int, 1)
 	go func() { codeCh <- s.Run(l) }()
 	return l.Addr().String(), s, func() int {
