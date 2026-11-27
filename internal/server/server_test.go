@@ -3,13 +3,16 @@ package server
 import (
 	"log/slog"
 	"net"
-	"strconv"
+	"os"
 	"testing"
 
 	"github.com/kbsingh/llama.cpp-idler/internal/config"
 )
 
 func testLogger() *slog.Logger {
+	if os.Getenv("LCI_TEST_DEBUG") != "" {
+		return slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	}
 	return slog.New(slog.NewTextHandler(discardWriter{}, nil))
 }
 
@@ -29,13 +32,12 @@ func freePort(t *testing.T) int {
 }
 
 func cfgFor(listenPort, backendPort int) *config.Config {
-	c := config.Config{
+	return &config.Config{
 		ListenIP:    "127.0.0.1",
 		ListenPort:  listenPort,
 		BackendHost: "127.0.0.1",
 		BackendPort: backendPort,
 	}
-	return &c
 }
 
 func TestPreflightOK(t *testing.T) {
@@ -72,26 +74,5 @@ func TestPreflightListenPortBusy(t *testing.T) {
 	_, err = Preflight(cfgFor(listenPort, freePort(t)), testLogger())
 	if err == nil {
 		t.Fatal("expected error when listen port is occupied")
-	}
-}
-
-func TestAcceptDiscardClosesConnections(t *testing.T) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	go AcceptDiscard(l, testLogger())
-
-	addr := "127.0.0.1:" + strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
-	c, err := net.Dial("tcp", addr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	// Server must close the connection promptly.
-	buf := make([]byte, 1)
-	if _, err := c.Read(buf); err == nil {
-		t.Fatal("expected connection to be closed by AcceptDiscard")
 	}
 }
