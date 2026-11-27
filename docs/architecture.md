@@ -15,19 +15,18 @@ defined in `docs/requirements.md` (REQ-1..18) — this document only describes
 
 ## Module layout
 ```
-cmd/lci/main.go          entrypoint: flags, config, logger, server, signals
+cmd/lci/main.go          entrypoint: flags, config, logger, preflight, server.Run
 internal/
   config/                TOML load + strict validation (exit 1 on error)
   log/                   leveled key=value stderr logger
   server/                the proxy server (owns everything below)
-    listener.go          TCP accept loop on listen_ip:listen_port
-    fsm.go               backend state machine + single-flight lock
+    server.go            actor loop (Run): accept loop, backend FSM, hold
+                         queue, slot semaphore, idle timer, Preflight
+    session.go           per-connection bidirectional zero-buffer copy
+    held.go              held-conn type, exact 503 writer, MSG_PEEK probe
     backend.go           process spawn, crash watcher, stop sequence
-    readiness.go         internal HTTP prober for /health
-    queue.go             FIFO hold queue + slot semaphore
-    timer.go             idle timer (atomic last-activity)
-    session.go           per-connection bidirectional copy
-  testutil/ (or test/)   mock backend + fake start/stop scripts for tests
+    readiness.go         internal HTTP prober for the readiness endpoint
+  testutil/mockbackend/  mock llama-server used by the test suite
 ```
 
 ## Components
