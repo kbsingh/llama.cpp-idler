@@ -15,6 +15,12 @@ synthesized `503` response if the backend cannot be started at all), does no
 authentication, no TLS termination, and assumes it shares the host with
 llama.cpp. Access control is the user's job (firewall or llama.cpp API keys).
 
+## Status
+
+v1 is complete: all milestones M1–M6 in `docs/milestones.md` are done and
+verified (`go test -race ./...` green, static binaries for linux/amd64 and
+linux/arm64 in `dist/`).
+
 ## Getting started
 
 Prerequisites: Go 1.23+ to build; a llama.cpp installation **or** podman for

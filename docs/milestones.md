@@ -1,5 +1,10 @@
 # LCI Milestones
 
+**Status: v1 complete (2026-11-27).** M1–M6 are implemented, tested, and
+verified; the review checklist in `tasks/m6-release.md` was executed.
+`dist/lci-linux-amd64` (6.3M) and `dist/lci-linux-arm64` (5.9M) are static,
+stripped binaries.
+
 Delivery plan. Each milestone has a task file in `tasks/` with concrete,
 checkable tasks — those files are written for AI coding agents and are the
 authoritative work list. Definition of done (DoD) below is the gate for each
