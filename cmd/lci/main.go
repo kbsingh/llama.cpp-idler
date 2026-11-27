@@ -1,14 +1,12 @@
 // Command lci is the llama-cpp-idler proxy. Exit codes (docs/requirements.md):
 // 0 clean signal shutdown, 1 usage/config error, 2 fresh-start port violation,
-// 3 backend start failure (M3).
+// 3 backend start failure.
 package main
 
 import (
 	"flag"
 	"fmt"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/kbsingh/llama.cpp-idler/internal/config"
 	"github.com/kbsingh/llama.cpp-idler/internal/log"
@@ -46,12 +44,6 @@ func run() int {
 	defer l.Close()
 	logger.Info("listen", "addr", l.Addr().String())
 
-	// M1 placeholder: accept and close. Proxying is M2.
-	go server.AcceptDiscard(l, logger)
-
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
-	s := <-sig
-	logger.Info("shutdown", "signal", s.String(), "code", 0)
-	return 0
+	srv := server.New(cfg, logger)
+	return srv.Run(l)
 }
