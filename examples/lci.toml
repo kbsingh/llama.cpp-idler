@@ -1,0 +1,35 @@
+# LCI configuration. Place this file next to the lci binary as "lci.toml",
+# or pass --config /path/to/lci.toml (run-lci.sh uses LCI_CONFIG).
+# There is no live reload: any change requires restarting LCI.
+
+# --- where LCI listens (clients connect here) ---
+listen_ip = "127.0.0.1"   # interface to bind
+listen_port = 8080        # required, no default
+
+# --- where the llama.cpp backend listens (same host only) ---
+backend_host = "127.0.0.1"
+backend_port = 8081       # required, no default; must be free when LCI starts
+
+# --- backend lifecycle scripts ---
+start_command = "./examples/start-direct.sh"  # required; runs in foreground as LCI's child
+stop_command = "./examples/stop-direct.sh"    # optional; PID via $LCI_BACKEND_PID; signals are the fallback
+
+# --- idle shutdown: stop the backend after this much traffic-free time ---
+idle_timeout_sec = 2700   # 45 minutes; any traffic in either direction resets it
+
+# --- readiness: what "backend is up" means (NOT just an open port) ---
+readiness_path = "/health"
+readiness_status = 200
+readiness_poll_sec = 2
+readiness_timeout_sec = 180   # per start attempt
+
+# --- cold start behavior ---
+max_hold_sec = 1200           # max time a client connection is held; then it gets 503
+max_concurrent_backend = 4    # max simultaneous connections forwarded; rest queue FIFO
+
+# --- retry ladder if the backend fails to start ---
+start_attempts = 5
+start_retry_gaps_sec = [10, 30, 60, 60, 120]  # gap after failed attempt i
+
+# --- logging (stderr) ---
+log_level = "info"            # debug | info | warn | error
