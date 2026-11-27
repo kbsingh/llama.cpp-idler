@@ -77,10 +77,13 @@ the first request after an idle shutdown.
     container name, so the right instance can be stopped later)
   The backend's stdout/stderr appear in LCI's log output, marked as backend
   output.
-- **REQ-12** `stop_command` is invoked with the backend child's PID as `$1`
-  and env `LCI_BACKEND_PID` (same value) plus `LCI_RUN_ID`. It must stop only
-  the instance LCI started. LCI guarantees the instance it started is
-  terminated even if `stop_command` is missing, fails, or exits non-zero.
+- **REQ-12** `stop_command` is run as `sh -c "<stop_command>" lci-stop <pid>`:
+  the backend child's PID is `$1` for inline shell commands, and always in
+  env `LCI_BACKEND_PID` (same value) plus `LCI_RUN_ID` — script files (which
+  run as a new process and don't inherit `$1`) must read the env vars. It
+  must stop only the instance LCI started. LCI guarantees the instance it
+  started is terminated even if `stop_command` is missing, fails, or exits
+  non-zero.
 - **REQ-13** Examples must be provided for both supported cases: direct
   (`exec llama-server ...`) and podman
   (`podman run --rm --name "lci-backend-$LCI_RUN_ID" -p 127.0.0.1:"$LCI_BACKEND_PORT":8080 ...`).
